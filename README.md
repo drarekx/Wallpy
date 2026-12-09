@@ -76,6 +76,7 @@ git clone https://github.com/drarekx/Wallpy.git
 cd Wallpy
 ./build-app.sh          # deja build/Wallpy.app y build/Wallpy.zip
 open build/Wallpy.app
+swift test              # tests
 ```
 
 Para publicar una versión nueva, crea y sube una etiqueta; GitHub Actions compila la app y crea el release con el zip:

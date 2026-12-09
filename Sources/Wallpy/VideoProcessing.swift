@@ -179,7 +179,9 @@ struct ExportOptions {
     var fps: Int? = nil
 
     var length: Double { max(0, end - start) }
-    var outputDuration: Double { crossfade > 0 ? length - crossfade : length }
+    /// The crossfade actually applied: none when the segment is too short to blend.
+    var effectiveCrossfade: Double { crossfade > 0 && length > crossfade * 2.5 ? crossfade : 0 }
+    var outputDuration: Double { length - effectiveCrossfade }
 }
 
 enum LoopExporter {
@@ -191,7 +193,18 @@ enum LoopExporter {
     /// loop restarts without a jump.
     static func export(source: URL, info: SourceInfo, options: ExportOptions, to output: URL,
                        progress: @escaping @Sendable (Double) -> Void) async throws {
-        let fade = options.crossfade > 0 && options.length > options.crossfade * 2.5 ? options.crossfade : 0
+        let args = arguments(source: source, info: info, options: options, output: output)
+        let total = max(options.outputDuration, 0.1)
+        try await ToolProcess.run(.ffmpeg, args) { line in
+            if line.hasPrefix("out_time_us="), let us = Double(line.dropFirst(12)) {
+                progress(min(1, us / 1_000_000 / total))
+            }
+        }
+    }
+
+    /// The ffmpeg command line for `export`.
+    static func arguments(source: URL, info: SourceInfo, options: ExportOptions, output: URL) -> [String] {
+        let fade = options.effectiveCrossfade
         let fps = Double(options.fps ?? Int(info.fps.rounded()))
         let keepAudio = options.keepAudio && info.hasAudio
 
@@ -221,13 +234,7 @@ enum LoopExporter {
         let shortSide = options.maxShortSide.map { min($0, sourceShortSide) } ?? sourceShortSide
         args += ["-c:v", "hevc_videotoolbox"] + options.quality.encoderArguments(shortSide: shortSide)
         args += ["-tag:v", "hvc1", "-movflags", "+faststart", "-progress", "pipe:1", output.path]
-
-        let total = max(options.outputDuration, 0.1)
-        try await ToolProcess.run(.ffmpeg, args) { line in
-            if line.hasPrefix("out_time_us="), let us = Double(line.dropFirst(12)) {
-                progress(min(1, us / 1_000_000 / total))
-            }
-        }
+        return args
     }
 
     /// Converts a file AVFoundation cannot decode (VP9, some AV1…) into HEVC so it can be previewed.

@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "Wallpy",
             path: "Sources/Wallpy"
-        )
+        ),
+        .testTarget(
+            name: "WallpyTests",
+            dependencies: ["Wallpy"],
+            path: "Tests/WallpyTests"
+        ),
     ]
 )

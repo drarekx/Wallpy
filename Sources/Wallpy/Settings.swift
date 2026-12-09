@@ -38,6 +38,27 @@ enum DayMoment: String, CaseIterable, Identifiable {
         case .night: return 21 * 60
         }
     }
+
+    /// Moments sorted by when they start.
+    static func ordered(start: (DayMoment) -> Int) -> [DayMoment] {
+        allCases.sorted { start($0) < start($1) }
+    }
+
+    /// The moment a time of day (minutes after midnight) falls in: the one with the
+    /// latest start at or before it, wrapping past midnight.
+    static func at(minutes: Int, start: (DayMoment) -> Int) -> DayMoment {
+        let ordered = ordered(start: start)
+        return ordered.last { start($0) <= minutes } ?? ordered.last!
+    }
+
+    /// "07:00–14:00": from this moment's start to the next one's.
+    static func rangeLabel(for moment: DayMoment, start: (DayMoment) -> Int) -> String {
+        let ordered = ordered(start: start)
+        let index = ordered.firstIndex(of: moment)!
+        let next = ordered[(index + 1) % ordered.count]
+        let fmt = { (m: Int) in String(format: "%02d:%02d", m / 60, m % 60) }
+        return "\(fmt(start(moment)))–\(fmt(start(next)))"
+    }
 }
 
 /// User preferences, persisted in UserDefaults.
@@ -120,17 +141,12 @@ final class Settings: ObservableObject {
     func moment(at date: Date) -> DayMoment {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        let ordered = DayMoment.allCases.sorted { start(of: $0) < start(of: $1) }
-        return ordered.last { start(of: $0) <= minutes } ?? ordered.last!
+        return DayMoment.at(minutes: minutes, start: start(of:))
     }
 
     /// "07:00–14:00"
     func rangeLabel(for moment: DayMoment) -> String {
-        let ordered = DayMoment.allCases.sorted { start(of: $0) < start(of: $1) }
-        let index = ordered.firstIndex(of: moment)!
-        let next = ordered[(index + 1) % ordered.count]
-        let fmt = { (m: Int) in String(format: "%02d:%02d", m / 60, m % 60) }
-        return "\(fmt(start(of: moment)))–\(fmt(start(of: next)))"
+        DayMoment.rangeLabel(for: moment, start: start(of:))
     }
 
     /// `nil` moment = the "always" assignment.

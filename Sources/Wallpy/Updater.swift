@@ -199,7 +199,7 @@ final class Updater: ObservableObject {
     // MARK: - Helpers
 
     /// Numeric comparison of dotted versions ("1.10.0" > "1.9.2").
-    static func compare(_ a: String, _ b: String) -> ComparisonResult {
+    nonisolated static func compare(_ a: String, _ b: String) -> ComparisonResult {
         let lhs = a.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
         let rhs = b.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
         for i in 0..<max(lhs.count, rhs.count) {
