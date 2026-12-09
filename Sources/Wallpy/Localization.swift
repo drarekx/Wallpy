@@ -59,7 +59,7 @@ func tr(_ key: String, _ args: CVarArg...) -> String {
     String(format: Localizer.shared.translate(key), locale: Localizer.shared.locale, arguments: args)
 }
 
-private enum Translations {
+enum Translations {
     static let en: [String: String] = [
         // Menus
         "Cerrar ventana": "Close Window",

@@ -1,6 +1,6 @@
 name: Build
 
-# Compiles Wallpy for Apple Silicon and Intel on every pull request and push to main.
+# Compiles Wallpy for Apple Silicon and Intel and runs the tests on every pull request and push to main.
 # Required status check for merging into main.
 on:
   pull_request:
@@ -23,22 +23,6 @@ jobs:
       - name: Build (arm64 + x86_64)
         run: swift build -c release --arch arm64 --arch x86_64
 
-      - name: Check translations
-        run: |
-          python3 - <<'EOF'
-          import re, sys
-          s = open("Sources/Wallpy/Localization.swift").read()
-          en = s[s.index("static let en"):s.index("static let ca")]
-          ca = s[s.index("static let ca"):]
-          keys = lambda t: set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', t, re.M))
-          E, C = keys(en), keys(ca)
-          missing = (E - C) | (C - E)
-          used = set()
-          import glob
-          for f in glob.glob("Sources/Wallpy/*.swift"):
-              used |= set(re.findall(r'\btr\("((?:[^"\\]|\\.)*)"', open(f).read()))
-          untranslated = used - E
-          for k in sorted(missing): print("Only in one table:", k)
-          for k in sorted(untranslated): print("tr() key without translation:", k)
-          sys.exit(1 if missing or untranslated else 0)
-          EOF
+      # Also checks that `en` and `ca` have the same keys and that every tr() key is translated.
+      - name: Test
+        run: swift test

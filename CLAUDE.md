@@ -8,6 +8,7 @@ Nació como réplica limpia (clean-room) de `iwallpaper.app` analizada con REA; 
 
 ```sh
 swift build                      # debug, comprobación rápida
+swift test                       # tests de la lógica pura (Tests/WallpyTests)
 ./build-app.sh                   # release universal (arm64 + x86_64) → build/Wallpy.app + build/Wallpy.zip
 VERSION=1.5.0 ./build-app.sh     # versión en Info.plist (por defecto 1.0.0)
 open build/Wallpy.app
@@ -16,11 +17,11 @@ build/Wallpy.app/Contents/MacOS/Wallpy --edit <vídeo>   # abre el editor de buc
 
 - Requisitos: macOS 14+, Xcode 16+. `Package.swift` usa tools 5.10 (modo Swift 5).
 - La copia instalada vive en `/Applications/Wallpy.app`; la de `build/` es solo para desarrollo y tiene versión 1.0.0, así que su actualizador siempre ve versiones nuevas. Cierra una antes de abrir la otra (dos copias = dos fondos encima).
-- No hay tests. Verificar compilando (`swift build` y `swift build --arch x86_64`) y lanzando la app.
+- Tests (`swift test`, XCTest) solo de lógica pura: momentos del día, comparación de versiones, `Timecode`, argumentos de ffmpeg, decodificación de datos antiguos y tablas de traducción. La interfaz no tiene tests: verificar compilando (`swift build` y `swift build --arch x86_64`) y lanzando la app. La lógica nueva que se pueda probar va en funciones puras (sin `Settings.shared` ni reloj) con su test.
 
 ## GitHub: ramas y protecciones
 
-- `main` está protegida (ruleset «Protect main»): cambios por pull request con squash, comprobación `build` en verde (`.github/workflows/build.yml`: compila arm64 + x86_64 y verifica que `en` y `ca` tienen las mismas claves y que todo `tr()` está traducido), sin force-push ni borrado. El administrador puede saltárselo y empujar directo.
+- `main` está protegida (ruleset «Protect main»): cambios por pull request con squash, comprobación `build` en verde (`.github/workflows/build.yml`: compila arm64 + x86_64 y pasa `swift test`, que entre otras cosas verifica que `en` y `ca` tienen las mismas claves y marcadores `%@`/`%d` y que todo `tr()` está traducido), sin force-push ni borrado. El administrador puede saltárselo y empujar directo.
 - Flujo normal: rama `feat/…` o `fix/…` → `gh pr create` → esperar `build` → `gh pr merge --squash`. La rama se borra sola al fusionar.
 - Las etiquetas `v*` no se pueden borrar ni mover (ruleset «Protect version tags»): una versión publicada no se rehace; si sale mal, se publica la siguiente.
 - Dependabot abre PR semanales para las GitHub Actions y avisa de vulnerabilidades.
@@ -46,8 +47,11 @@ git tag v1.5.0 && git push origin v1.5.0
 | `Power.swift` | Estado de batería (IOKit) |
 | `ExternalTools.swift` | Localiza y ejecuta `yt-dlp` / `ffmpeg` / `ffprobe` (no van incluidos; Homebrew) |
 | `VideoProcessing.swift` | Descarga de YouTube, `SourceInfo`, exportación de bucles con ffmpeg (fundido con `xfade`) |
-| `LibraryView.swift` | Ventana principal: barra lateral, Biblioteca + inspector, Originales, Ajustes |
-| `EditorWindow.swift` | Editor de bucle: modelo, tramos, miniaturas, línea de tiempo, atajos |
+| `LibraryView.swift` | Ventana principal: secciones y barra lateral |
+| `LibraryPane.swift`, `OriginalsPane.swift`, `SettingsPane.swift` | Secciones Biblioteca (rejilla + inspector), Originales y Ajustes |
+| `EditorWindow.swift` | Editor de bucle: ventana, carpeta temporal, atajos |
+| `EditorModel.swift`, `EditorThumbnails.swift` | Estado del editor (tramos, reproducción, cola de exportación) y miniaturas de la línea de tiempo |
+| `EditorViews.swift`, `EditorTimeline.swift`, `EditorInspector.swift` | Vistas del editor: monitor y transporte, línea de tiempo, panel de tramos y exportación |
 | `LoopEditorView.swift` | Hoja de descarga de YouTube / preparación antes del editor |
 | `ScheduleView.swift` | Programación: cuadrícula pantallas × momentos del día |
 | `Overlays.swift` | Elementos sobre el fondo (hora, fecha): modelo `OverlayWidget`, `OverlayCanvas` (ventana de fondo y vista previa) |
